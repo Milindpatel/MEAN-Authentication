@@ -1,58 +1,37 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const express = require('express');
-const path = require('path');
-const bodyParser = require('body-parser');
 const cors = require('cors');
-const passport = require('passport');
-const mongoose = require('mongoose');
-const config = require('./config/database');
+const { usersRouter } = require('./routes/users');
 
-// Connect To Database
-mongoose.connect(config.database);
+const PUBLIC_DIR = path.join(__dirname, 'public');
 
-// On Connection
-mongoose.connection.on('connected', () => {
-  console.log('Connected to database '+config.database);
-});
+function createApp(config) {
+  const app = express();
+  app.disable('x-powered-by');
+  if (config.corsOrigins?.length) app.use(cors({ origin: config.corsOrigins }));
+  app.use(express.json({ limit: '10kb' }));
 
-// On Error
-mongoose.connection.on('error', (err) => {
-  console.log('Database error: '+err);
-});
+  app.use('/users', usersRouter(config));
+  app.use('/users', (req, res) => res.status(404).json({ success: false, msg: 'Not found' }));
 
-const app = express();
+  // Serve the built Angular app (npm run build) and let it handle client-side routes.
+  app.use(express.static(PUBLIC_DIR));
+  app.get('/{*path}', (req, res, next) => {
+    const index = path.join(PUBLIC_DIR, 'index.html');
+    if (!fs.existsSync(index)) return next();
+    return res.sendFile(index);
+  });
 
-const users = require('./routes/users');
+  app.use((req, res) => res.status(404).json({ success: false, msg: 'Not found' }));
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    if (err.type === 'entity.parse.failed') return res.status(400).json({ success: false, msg: 'Invalid JSON' });
+    console.error(err);
+    return res.status(500).json({ success: false, msg: 'Server error' });
+  });
 
-// Port Number
-const port = 3000;
+  return app;
+}
 
-// CORS Middleware
-app.use(cors());
-
-// Set Static Folder
-app.use(express.static(path.join(__dirname, 'public')));
-
-// Body Parser Middleware
-app.use(bodyParser.json());
-
-// Passport Middleware
-app.use(passport.initialize());
-app.use(passport.session());
-
-require('./config/passport')(passport);
-
-app.use('/users', users);
-
-// Index Route
-app.get('/', (req, res) => {
-  res.send('Invalid Endpoint');
-});
-
-app.get('*', (req,res) => {
-  res.sendFile(path.join(__dirname, 'public/index.html'))
-})
-
-// Start Server
-app.listen(port, () => {
-  console.log('Server started on port '+port);
-});
+module.exports = { createApp };

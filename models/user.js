@@ -1,50 +1,26 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
-const config = require('../config/database');
 
-// User Schema
-const UserSchema = mongoose.Schema({
-  name: {
-    type: String
-  },
-  email: {
-    type: String,
-    required: true
-  },
-  username: {
-    type: String,
-    required: true
-  },
-  password: {
-    type: String,
-    required: true
+const userSchema = new mongoose.Schema({
+  name: { type: String, trim: true, maxlength: 100 },
+  email: { type: String, required: true, trim: true, lowercase: true, maxlength: 254 },
+  username: { type: String, required: true, unique: true, trim: true, minlength: 3, maxlength: 50 },
+  password: { type: String, required: true },
+});
+
+userSchema.pre('save', async function hashPassword() {
+  if (this.isModified('password')) {
+    this.password = await bcrypt.hash(this.password, 12);
   }
 });
 
-const User = module.exports = mongoose.model('User', UserSchema);
+userSchema.methods.comparePassword = function comparePassword(candidate) {
+  return bcrypt.compare(String(candidate), this.password);
+};
 
-module.exports.getUserById = function(id, callback){
-  User.findById(id, callback);
-}
+/** The fields that are safe to send to the client. */
+userSchema.methods.toPublic = function toPublic() {
+  return { id: this.id, name: this.name, username: this.username, email: this.email };
+};
 
-module.exports.getUserByUsername = function(username, callback){
-  const query = {username: username}
-  User.findOne(query, callback);
-}
-
-module.exports.addUser = function(newUser, callback){
-  bcrypt.genSalt(10, (err, salt) => {
-    bcrypt.hash(newUser.password, salt, (err, hash) => {
-      if(err) throw err;
-      newUser.password = hash;
-      newUser.save(callback);
-    });
-  });
-}
-
-module.exports.comparePassword = function(candidatePassword, hash, callback){
-  bcrypt.compare(candidatePassword, hash, (err, isMatch) => {
-    if(err) throw err;
-    callback(null, isMatch);
-  });
-}
+module.exports = mongoose.models.User || mongoose.model('User', userSchema);

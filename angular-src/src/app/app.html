@@ -1,0 +1,30 @@
+<nav class="navbar navbar-expand bg-body-tertiary border-bottom">
+  <div class="container">
+    <a class="navbar-brand" routerLink="/">MEAN Auth App</a>
+    <ul class="navbar-nav me-auto">
+      <li class="nav-item">
+        <a class="nav-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
+      </li>
+    </ul>
+    <ul class="navbar-nav">
+      @if (auth.loggedIn()) {
+        <li class="nav-item"><a class="nav-link" routerLink="/dashboard" routerLinkActive="active">Dashboard</a></li>
+        <li class="nav-item"><a class="nav-link" routerLink="/profile" routerLinkActive="active">Profile</a></li>
+        <li class="nav-item"><button type="button" class="btn btn-link nav-link" (click)="logout()">Logout</button></li>
+      } @else {
+        <li class="nav-item"><a class="nav-link" routerLink="/login" routerLinkActive="active">Login</a></li>
+        <li class="nav-item"><a class="nav-link" routerLink="/register" routerLinkActive="active">Register</a></li>
+      }
+    </ul>
+  </div>
+</nav>
+
+<main class="container">
+  @if (flash.message(); as m) {
+    <div class="alert mt-3 alert-dismissible" [class]="'alert-' + m.kind" role="alert">
+      {{ m.text }}
+      <button type="button" class="btn-close" aria-label="Close" (click)="flash.clear()"></button>
+    </div>
+  }
+  <router-outlet />
+</main>
